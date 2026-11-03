@@ -1,0 +1,22 @@
+{# Page des préférences d'affichage. #}
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Préférences</h1>
+
+{% if message %}
+    <p class="info">{{ message }}</p>
+{% endif %}
+
+<form method="post" action="{{ url_for('preferences') }}">
+    <label>
+        Thème
+        <select name="theme">
+            <option value="dark" {% if prefs.theme == "dark" %}selected{% endif %}>Sombre</option>
+            <option value="light" {% if prefs.theme == "light" %}selected{% endif %}>Clair</option>
+        </select>
+    </label>
+
+    <button type="submit">Enregistrer</button>
+</form>
+{% endblock %}

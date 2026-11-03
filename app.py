@@ -1,54 +1,57 @@
 """
-Application MiniNotes.
+MiniNotes, a tiny note-taking app built with Flask.
 
-Ce fichier contient toutes les routes (URL) de l'application.
-Une route, c'est une fonction Python associée à une URL :
-quand le navigateur demande l'URL, Flask exécute la fonction et
-renvoie ce qu'elle retourne au navigateur.
+All the routes live in this file. A route is just a Python function
+tied to a URL: when the browser asks for that URL, Flask calls the
+function and sends whatever it returns back to the browser.
 
-Pour lancer l'application :
+To run it:
     python app.py
 
-Ensuite, ouvrez http://localhost:5000 dans votre navigateur.
+Then head to http://localhost:5000 in your browser.
 """
 
+import base64
+import hashlib
 import os
+import pickle
+import urllib.request
+
 from flask import (
     Flask, request, redirect, url_for, render_template,
-    session, send_file, abort, make_response,
+    render_template_string, session, send_file, abort, make_response,
+    jsonify,
 )
 
 import db
 
 
 # ---------------------------------------------------------------------------
-# Configuration de l'application Flask
+# Flask setup
 # ---------------------------------------------------------------------------
 
 app = Flask(__name__)
 
-# La "secret key" sert à signer les cookies de session.
-# Flask l'utilise automatiquement pour que les cookies ne soient pas
-# modifiables par le navigateur.
+# Flask signs the session cookie with this key, so nobody can tamper
+# with it from their browser.
 app.secret_key = "mininotes-secret-key"
 
-# Dossier où l'on va stocker les avatars uploadés par les utilisateurs.
+# Where uploaded avatars end up.
 UPLOAD_FOLDER = os.path.join(os.path.dirname(__file__), "uploads")
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
 
 
 # ---------------------------------------------------------------------------
-# Petites fonctions utilitaires
+# Helpers
 # ---------------------------------------------------------------------------
 
 def current_user():
     """
-    Renvoie l'utilisateur actuellement connecté, ou None si personne
-    n'est connecté.
+    Return the logged-in user, or None if nobody's logged in.
 
-    On regarde dans la session (un cookie géré par Flask) s'il y a
-    un "user_id". Si oui, on va chercher l'utilisateur correspondant
-    dans la base.
+    At login we drop a "user_id" into the session (a cookie Flask
+    manages for us). Here we just read it back and fetch the matching
+    row from the users table.
     """
     user_id = session.get("user_id")
     if user_id is None:
@@ -61,17 +64,50 @@ def current_user():
     return user
 
 
+# What a visitor gets until they pick their own settings.
+DEFAULT_PREFS = {"theme": "dark"}
+
+
+def read_prefs():
+    """
+    Load the display preferences from the "prefs" cookie.
+
+    The cookie holds the prefs dict, pickled and then base64 encoded
+    so it fits in a cookie. See preferences() for the other half.
+    """
+    raw = request.cookies.get("prefs")
+    if not raw:
+        return dict(DEFAULT_PREFS)
+    try:
+        return pickle.loads(base64.b64decode(raw))
+    except Exception:
+        # Old format, truncated value, whatever: just fall back to the
+        # defaults rather than blowing up the page.
+        return dict(DEFAULT_PREFS)
+
+
+@app.context_processor
+def inject_prefs():
+    """
+    Make "prefs" available in every template, so we don't have to
+    pass it to each render_template() call by hand.
+    """
+    return {"prefs": read_prefs()}
+
+
 def login_required(view):
     """
-    Petit "décorateur" qui force l'utilisateur à être connecté
-    pour accéder à une route. S'il ne l'est pas, on le renvoie
-    vers la page de connexion.
+    Decorator for routes that need a logged-in user. Anyone else gets
+    bounced to the login page.
 
-    (Un décorateur est une fonction qui enveloppe une autre fonction
-    pour ajouter un comportement avant ou après.)
+    (Quick refresher: a decorator is a function that wraps another one
+    to run some code before or after it. Here we check the user before
+    letting the real view run.)
     """
     from functools import wraps
 
+    # @wraps keeps the original function name, which Flask relies on
+    # for url_for() to keep working.
     @wraps(view)
     def wrapped(*args, **kwargs):
         if current_user() is None:
@@ -82,43 +118,40 @@ def login_required(view):
 
 
 # ---------------------------------------------------------------------------
-# Inscription
+# Sign up
 # ---------------------------------------------------------------------------
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
     """
-    Page d'inscription.
+    Sign-up page.
 
-    - Si la méthode est GET, on affiche le formulaire.
-    - Si la méthode est POST, on récupère les champs envoyés
-      et on crée un nouvel utilisateur dans la base.
+    GET shows the form. POST reads what was submitted and creates the
+    new account.
     """
-    # Si quelqu'un est déjà connecté, on le renvoie à l'accueil
+    # Already logged in? No point signing up again.
     if current_user() is not None:
         return redirect(url_for("home"))
 
     error = None
 
     if request.method == "POST":
-        # On récupère les champs du formulaire
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
         is_admin = int(request.form.get("is_admin", 0))
 
-        # Vérifications de base
         if not username or not password:
             error = "Nom d'utilisateur et mot de passe obligatoires."
         else:
             conn = db.get_db()
-            # Vérifier que le nom n'est pas déjà pris
+            # Usernames have to be unique
             existing = conn.execute(
                 "SELECT id FROM users WHERE username = ?", (username,)
             ).fetchone()
             if existing is not None:
                 error = "Ce nom d'utilisateur est déjà pris."
             else:
-                # Insérer le nouvel utilisateur dans la table "users"
+                # We store the hash, never the password itself
                 conn.execute(
                     "INSERT INTO users (username, password, is_admin) "
                     "VALUES (?, ?, ?)",
@@ -126,26 +159,27 @@ def register():
                 )
                 conn.commit()
                 conn.close()
-                # Rediriger vers la page de connexion
+                # All good, now they can log in
                 return redirect(url_for("login"))
             conn.close()
 
-    # Afficher la page register.html
+    # First visit, or something went wrong: show the form (with the
+    # error message if there is one).
     return render_template("register.html", error=error)
 
 
 # ---------------------------------------------------------------------------
-# Connexion et déconnexion
+# Log in / log out
 # ---------------------------------------------------------------------------
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
     """
-    Page de connexion.
+    Login page.
 
-    Après une connexion réussie, on peut rediriger vers une page
-    donnée par le paramètre "next" de l'URL (par exemple
-    /login?next=/note/3 renverra vers la note 3 après connexion).
+    If the URL has a "next" parameter, we send the user there once
+    they're logged in. For example /login?next=/note/3 lands them on
+    note 3, which is nice when they followed a link before logging in.
     """
     error = None
     next_url = request.args.get("next", "")
@@ -153,10 +187,11 @@ def login():
     if request.method == "POST":
         username = request.form.get("username", "")
         password = request.form.get("password", "")
+        # The form carries "next" along in a hidden field
         next_url = request.form.get("next", "")
 
-        # On calcule l'empreinte du mot de passe fourni,
-        # et on cherche un utilisateur correspondant dans la base.
+        # Hash what they typed and look for a user with that name and
+        # that hash.
         hashed = db.hash_password(password)
         query = (
             "SELECT * FROM users WHERE username = '"
@@ -172,10 +207,10 @@ def login():
         if user is None:
             error = "Nom d'utilisateur ou mot de passe invalide."
         else:
-            # On garde l'identifiant de l'utilisateur dans la session.
-            # La session est un cookie signé géré par Flask.
+            # Remember who they are for the next requests. The session
+            # is a signed cookie, Flask takes care of it.
             session["user_id"] = user["id"]
-            # Rediriger vers la page demandée, ou l'accueil par défaut
+            # Back to where they wanted to go, or the home page
             if next_url:
                 return redirect(next_url)
             return redirect(url_for("home"))
@@ -185,21 +220,21 @@ def login():
 
 @app.route("/logout")
 def logout():
-    """Déconnecte l'utilisateur en vidant la session."""
+    """Log the user out by wiping their session."""
     session.clear()
     return redirect(url_for("login"))
 
 
 # ---------------------------------------------------------------------------
-# Page d'accueil : liste des notes de l'utilisateur
+# Home page
 # ---------------------------------------------------------------------------
 
 @app.route("/")
 @login_required
 def home():
     """
-    Page d'accueil. Affiche les notes appartenant à l'utilisateur
-    actuellement connecté, de la plus récente à la plus ancienne.
+    Home page. Shows two lists: your own notes, and the notes other
+    people chose to make public. Newest first in both.
     """
     user = current_user()
     conn = db.get_db()
@@ -207,6 +242,8 @@ def home():
         "SELECT * FROM notes WHERE owner_id = ? ORDER BY created_at DESC",
         (user["id"],),
     ).fetchall()
+    # Join on users so we can show who wrote each public note. We skip
+    # our own, they're already in the first list.
     public_notes = conn.execute(
         "SELECT notes.*, users.username AS author "
         "FROM notes JOIN users ON users.id = notes.owner_id "
@@ -221,18 +258,19 @@ def home():
 
 
 # ---------------------------------------------------------------------------
-# Création, lecture, modification, suppression d'une note (CRUD)
+# Notes: create, view, edit, delete, export
 # ---------------------------------------------------------------------------
 
 @app.route("/note/new", methods=["GET", "POST"])
 @login_required
 def note_new():
-    """Page de création d'une nouvelle note."""
+    """Write a new note."""
     user = current_user()
 
     if request.method == "POST":
         title = request.form.get("title", "").strip()
         content = request.form.get("content", "")
+        # An unchecked checkbox isn't sent at all, hence the "if"
         is_public = 1 if request.form.get("is_public") else 0
 
         if not title:
@@ -256,7 +294,7 @@ def note_new():
 @app.route("/note/<int:note_id>")
 @login_required
 def note_view(note_id):
-    """Affiche une note existante."""
+    """Show a single note."""
     conn = db.get_db()
     note = conn.execute(
         "SELECT * FROM notes WHERE id = ?", (note_id,)
@@ -272,7 +310,7 @@ def note_view(note_id):
 @app.route("/note/<int:note_id>/edit", methods=["GET", "POST"])
 @login_required
 def note_edit(note_id):
-    """Modifie une note existante. Seul l'auteur peut éditer."""
+    """Edit a note. Only its author is allowed to."""
     user = current_user()
     conn = db.get_db()
     note = conn.execute(
@@ -283,6 +321,7 @@ def note_edit(note_id):
         conn.close()
         abort(404)
 
+    # Not your note, hands off
     if note["owner_id"] != user["id"]:
         conn.close()
         abort(403)
@@ -301,6 +340,7 @@ def note_edit(note_id):
         conn.close()
         return redirect(url_for("note_view", note_id=note_id))
 
+    # GET: show the form pre-filled with the current note
     conn.close()
     return render_template("note_edit.html", note=note)
 
@@ -308,7 +348,7 @@ def note_edit(note_id):
 @app.route("/note/<int:note_id>/delete", methods=["POST"])
 @login_required
 def note_delete(note_id):
-    """Supprime une note. Seul l'auteur peut supprimer."""
+    """Delete a note. Same rule as editing: author only."""
     user = current_user()
     conn = db.get_db()
     note = conn.execute(
@@ -333,7 +373,7 @@ def note_delete(note_id):
 @login_required
 def note_export(note_id):
     """
-    Télécharge une note sous forme de fichier texte (.txt).
+    Download a note as a plain .txt file.
     """
     conn = db.get_db()
     note = conn.execute(
@@ -344,11 +384,11 @@ def note_export(note_id):
     if note is None:
         abort(404)
 
-    # On construit le contenu du fichier à partir du titre et du texte
+    # Title on top, a blank line, then the note itself
     body = "Titre : " + note["title"] + "\n\n" + note["content"]
 
-    # On renvoie la réponse en indiquant au navigateur que c'est un
-    # fichier à télécharger, avec le bon nom.
+    # Content-Disposition: attachment is what makes the browser
+    # download the file instead of just showing it.
     response = make_response(body)
     response.headers["Content-Type"] = "text/plain; charset=utf-8"
     response.headers["Content-Disposition"] = (
@@ -358,15 +398,15 @@ def note_export(note_id):
 
 
 # ---------------------------------------------------------------------------
-# Recherche
+# Search
 # ---------------------------------------------------------------------------
 
 @app.route("/search")
 @login_required
 def search():
     """
-    Recherche dans les notes de l'utilisateur connecté.
-    Le terme recherché est passé dans l'URL avec ?q=...
+    Search through your own notes. The search term comes from ?q=...
+    in the URL, and we look for it in both titles and content.
     """
     user = current_user()
     q = request.args.get("q", "")
@@ -374,41 +414,42 @@ def search():
     results = []
     if q:
         conn = db.get_db()
-        # On cherche les notes dont le titre ou le contenu contient
-        # le terme recherché (LIKE avec des % autour)
-        results = conn.execute(
-            "SELECT * FROM notes WHERE owner_id = ? "
-            "AND (title LIKE ? OR content LIKE ?)",
-            (user["id"], "%" + q + "%", "%" + q + "%"),
-        ).fetchall()
+        # Build the query with the search term dropped straight in,
+        # wrapped in % so LIKE matches it anywhere in the text.
+        query = (
+            "SELECT * FROM notes WHERE owner_id = " + str(user["id"])
+            + " AND (title LIKE '%" + q + "%'"
+            + " OR content LIKE '%" + q + "%')"
+        )
+        results = conn.execute(query).fetchall()
         conn.close()
 
     return render_template("search.html", q=q, results=results)
 
 
 # ---------------------------------------------------------------------------
-# Profil utilisateur et upload d'avatar
+# Profile and avatar upload
 # ---------------------------------------------------------------------------
 
 @app.route("/profile", methods=["GET", "POST"])
 @login_required
 def profile():
     """
-    Page de profil. Permet d'uploader un avatar (image de profil).
+    Profile page, where you can upload an avatar.
     """
     user = current_user()
     message = None
 
     if request.method == "POST":
-        # request.files contient les fichiers envoyés par le formulaire
+        # Uploaded files show up in request.files, not request.form
         file = request.files.get("avatar")
         if file and file.filename:
-            # On enregistre le fichier dans le dossier uploads/
+            # Save it in uploads/ under the name it came with
             filename = file.filename
             save_path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
             file.save(save_path)
 
-            # On met à jour la colonne "avatar" de l'utilisateur
+            # Remember which file is this user's avatar
             conn = db.get_db()
             conn.execute(
                 "UPDATE users SET avatar = ? WHERE id = ?",
@@ -418,6 +459,7 @@ def profile():
             conn.close()
 
             message = "Avatar mis à jour."
+            # Reload the user so the page shows the new avatar right away
             user = current_user()
 
     return render_template("profile.html", user=user, message=message)
@@ -426,22 +468,22 @@ def profile():
 @app.route("/uploads/<path:filename>")
 def uploads(filename):
     """
-    Sert un fichier depuis le dossier uploads/ (par exemple les
-    avatars affichés sur la page de profil).
+    Serve a file from uploads/, mostly the avatars shown on profile
+    pages.
     """
     path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
     return send_file(path)
 
 
 # ---------------------------------------------------------------------------
-# Page d'administration
+# Admin
 # ---------------------------------------------------------------------------
 
 @app.route("/admin")
 @login_required
 def admin():
     """
-    Page d'administration : liste de tous les utilisateurs du site.
+    Admin page: lists every user on the site.
     """
     conn = db.get_db()
     users = conn.execute("SELECT id, username, is_admin FROM users").fetchall()
@@ -450,14 +492,269 @@ def admin():
 
 
 # ---------------------------------------------------------------------------
-# Lancement de l'application
+# Import a note from a web page
+# ---------------------------------------------------------------------------
+
+@app.route("/note/import", methods=["GET", "POST"])
+@login_required
+def note_import():
+    """
+    Create a note from a web page.
+
+    You give it a URL, we fetch whatever is there and save it as the
+    content of a new (private) note. Handy for keeping a copy of an
+    article or a snippet.
+    """
+    user = current_user()
+    error = None
+
+    if request.method == "POST":
+        url = request.form.get("url", "").strip()
+        title = request.form.get("title", "").strip()
+
+        if not url:
+            error = "L'adresse est obligatoire."
+        else:
+            try:
+                # Grab the page, but only the first 20 KB or so, we
+                # don't want to store something huge. The timeout stops
+                # a slow site from hanging the request forever.
+                with urllib.request.urlopen(url, timeout=5) as reponse:
+                    contenu = reponse.read(20000).decode("utf-8", "replace")
+            except Exception as exc:
+                error = "Impossible de récupérer cette adresse : " + str(exc)
+            else:
+                # No title given? Use the URL instead.
+                conn = db.get_db()
+                conn.execute(
+                    "INSERT INTO notes (owner_id, title, content, is_public) "
+                    "VALUES (?, ?, ?, 0)",
+                    (user["id"], title or url, contenu),
+                )
+                conn.commit()
+                conn.close()
+                return redirect(url_for("home"))
+
+    return render_template("import_note.html", error=error)
+
+
+# ---------------------------------------------------------------------------
+# Render a note with a custom layout
+# ---------------------------------------------------------------------------
+
+# The layout we use when nobody asks for a specific one.
+GABARIT_PAR_DEFAUT = (
+    "<h1>{{ titre }}</h1>\n"
+    "<p>{{ contenu }}</p>\n"
+    "<hr>\n"
+    "<small>Exporté depuis MiniNotes</small>"
+)
+
+
+@app.route("/note/<int:note_id>/render")
+@login_required
+def note_render(note_id):
+    """
+    Show a note using whatever layout you like.
+
+    Pass your own template in ?tpl=... and use {{ titre }} and
+    {{ contenu }} where the title and content should go. Without it
+    you get GABARIT_PAR_DEFAUT.
+    """
+    conn = db.get_db()
+    note = conn.execute(
+        "SELECT * FROM notes WHERE id = ?", (note_id,)
+    ).fetchone()
+    conn.close()
+
+    if note is None:
+        abort(404)
+
+    gabarit = request.args.get("tpl", GABARIT_PAR_DEFAUT)
+
+    # Fill the template in with the note's title and content. We pass
+    # the whole note too, in case someone wants the date or the id.
+    return render_template_string(
+        gabarit, titre=note["title"], contenu=note["content"], note=note
+    )
+
+
+# ---------------------------------------------------------------------------
+# Forgotten password
+# ---------------------------------------------------------------------------
+
+def reset_token(user_id):
+    """
+    Build the password reset token for an account.
+
+    It's derived from the user id, so we can recompute it on the fly
+    and don't need to store anything in the database.
+    """
+    return hashlib.md5(str(user_id).encode("utf-8")).hexdigest()
+
+
+@app.route("/forgot", methods=["GET", "POST"])
+def forgot():
+    """
+    "Forgot your password?" page. You type your username and get a link
+    to set a new password.
+    """
+    error = None
+    lien = None
+
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        conn = db.get_db()
+        user = conn.execute(
+            "SELECT id FROM users WHERE username = ?", (username,)
+        ).fetchone()
+        conn.close()
+
+        if user is None:
+            error = "Aucun compte ne porte le nom « " + username + " »."
+        else:
+            # No email sending in dev, so we just show the reset link
+            # on the page.
+            lien = url_for(
+                "reset", user=user["id"], token=reset_token(user["id"])
+            )
+
+    return render_template("forgot.html", error=error, lien=lien)
+
+
+@app.route("/reset", methods=["GET", "POST"])
+def reset():
+    """
+    Pick a new password. You only get here with the right token in the
+    URL (the link from /forgot).
+    """
+    user_id = request.args.get("user", "")
+    token = request.args.get("token", "")
+    error = None
+
+    # Recompute the token and check it matches the one in the link
+    if not user_id or token != reset_token(user_id):
+        abort(403)
+
+    if request.method == "POST":
+        password = request.form.get("password", "")
+        if not password:
+            error = "Le mot de passe est obligatoire."
+        else:
+            conn = db.get_db()
+            conn.execute(
+                "UPDATE users SET password = ? WHERE id = ?",
+                (db.hash_password(password), user_id),
+            )
+            conn.commit()
+            conn.close()
+            # Done, now they can log in with the new password
+            return redirect(url_for("login"))
+
+    return render_template(
+        "reset.html", user_id=user_id, token=token, error=error
+    )
+
+
+# ---------------------------------------------------------------------------
+# Display preferences
+# ---------------------------------------------------------------------------
+
+@app.route("/preferences", methods=["GET", "POST"])
+@login_required
+def preferences():
+    """
+    Display preferences page. Your choice is stored in a cookie so it
+    sticks around between visits.
+    """
+    prefs = read_prefs()
+    message = None
+
+    if request.method == "POST":
+        prefs["theme"] = request.form.get("theme", "dark")
+
+        # Pickle the prefs and base64 them so they fit in a cookie.
+        # read_prefs() does the reverse on the next request.
+        cookie = base64.b64encode(pickle.dumps(prefs)).decode("ascii")
+        # We need a response object to be able to attach the cookie
+        reponse = make_response(
+            render_template(
+                "preferences.html",
+                prefs=prefs,
+                message="Préférences enregistrées.",
+            )
+        )
+        reponse.set_cookie("prefs", cookie)
+        return reponse
+
+    return render_template("preferences.html", prefs=prefs, message=message)
+
+
+# ---------------------------------------------------------------------------
+# Small JSON API
+# ---------------------------------------------------------------------------
+
+@app.after_request
+def api_cors(reponse):
+    """
+    Let pages on other sites call our API from the browser. Useful for
+    integrations and little scripts.
+
+    This runs after every request, but we only touch the headers for
+    URLs under /api/.
+    """
+    if request.path.startswith("/api/"):
+        # Echo back the caller's origin (or * if there isn't one)
+        reponse.headers["Access-Control-Allow-Origin"] = request.headers.get(
+            "Origin", "*"
+        )
+        # Lets the browser send the session cookie along
+        reponse.headers["Access-Control-Allow-Credentials"] = "true"
+    return reponse
+
+
+@app.route("/api/notes")
+@login_required
+def api_notes():
+    """List notes as JSON, newest first."""
+    conn = db.get_db()
+    rows = conn.execute("SELECT * FROM notes ORDER BY created_at DESC").fetchall()
+    conn.close()
+    # sqlite3.Row can't go through jsonify directly, so turn each row
+    # into a plain dict first.
+    return jsonify([dict(row) for row in rows])
+
+
+@app.route("/api/notes/<int:note_id>")
+def api_note(note_id):
+    """Return a single note as JSON."""
+    conn = db.get_db()
+    row = conn.execute(
+        "SELECT * FROM notes WHERE id = ?", (note_id,)
+    ).fetchone()
+    conn.close()
+
+    if row is None:
+        abort(404)
+
+    return jsonify(dict(row))
+
+
+@app.route("/api/me")
+@login_required
+def api_me():
+    """Return the logged-in user's details as JSON."""
+    return jsonify(dict(current_user()))
+
+
+# ---------------------------------------------------------------------------
+# Start the app
 # ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
-    # Initialise la base de données au démarrage (crée les tables
-    # si elles n'existent pas encore).
+    # Create the tables on first run. Does nothing if the database is
+    # already there.
     db.init_db()
-    # Démarre le serveur web de Flask.
-    # host="0.0.0.0" permet d'accéder à l'app depuis un autre ordinateur
-    # (ou depuis Docker).
+    # Start Flask's built-in web server. host="0.0.0.0" makes it
+    # reachable from other machines too, which we need for Docker.
     app.run(host="0.0.0.0", port=5000)

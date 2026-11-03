@@ -1,0 +1,31 @@
+{# Page d'import d'une note depuis une adresse web. #}
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Importer une note</h1>
+
+{% if error %}
+    <p class="error">{{ error }}</p>
+{% endif %}
+
+<p>
+    Donnez l'adresse d'une page : son contenu sera enregistré
+    comme une nouvelle note.
+</p>
+
+<form method="post" action="{{ url_for('note_import') }}">
+    <label>
+        Titre (facultatif)
+        <input type="text" name="title" placeholder="Laisser vide pour utiliser l'adresse">
+    </label>
+
+    <label>
+        Adresse
+        <input type="text" name="url" placeholder="https://exemple.fr/page" required>
+    </label>
+
+    <button type="submit">Importer</button>
+</form>
+
+<p><a href="{{ url_for('home') }}">Annuler</a></p>
+{% endblock %}

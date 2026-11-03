@@ -190,3 +190,19 @@ button:hover, .btn:hover { background: var(--orange-dark); color: #fff; }
     text-transform: uppercase;
     letter-spacing: 0.04em;
 }
+
+/* Thème clair, activé par les préférences (cookie "prefs"). */
+:root[data-theme="light"] {
+    --bg: #f4f6f9;
+    --surface: #ffffff;
+    --surface-alt: #eef1f6;
+    --border: #d4dae3;
+    --text: #15202b;
+    --muted: #5b6878;
+    --cyan: #2d7f8c;
+    --cyan-dark: #1f5d67;
+    --orange: #c85a00;
+    --orange-dark: #a04800;
+    --danger: #c0272d;
+    --danger-dark: #9a1f24;
+}

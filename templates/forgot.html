@@ -1,0 +1,32 @@
+{# Page "mot de passe oublié". #}
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Mot de passe oublié</h1>
+
+{% if error %}
+    <p class="error">{{ error }}</p>
+{% endif %}
+
+{% if lien %}
+    <p class="info">
+        Lien de réinitialisation :
+        <a href="{{ lien }}">{{ lien }}</a>
+    </p>
+    <p><em>
+        En développement, le lien s'affiche ici au lieu d'être envoyé
+        par e-mail.
+    </em></p>
+{% else %}
+    <form method="post" action="{{ url_for('forgot') }}">
+        <label>
+            Nom d'utilisateur
+            <input type="text" name="username" required>
+        </label>
+
+        <button type="submit">Recevoir un lien</button>
+    </form>
+{% endif %}
+
+<p><a href="{{ url_for('login') }}">Retour à la connexion</a></p>
+{% endblock %}

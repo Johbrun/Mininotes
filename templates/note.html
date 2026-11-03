@@ -16,6 +16,7 @@
 <p class="actions">
     <a class="btn" href="{{ url_for('note_edit', note_id=note.id) }}">Modifier</a>
     <a class="btn" href="{{ url_for('note_export', note_id=note.id) }}">Télécharger (.txt)</a>
+    <a class="btn" href="{{ url_for('note_render', note_id=note.id) }}">Mise en page</a>
 
     {#
         Un bouton "Supprimer" placé dans un petit formulaire, car
