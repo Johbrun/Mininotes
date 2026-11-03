@@ -612,7 +612,8 @@
             <p class="challenge">
                 <strong>Défi :</strong> téléchargez un fichier qui ne devrait pas être accessible
                 aux utilisateurs de MiniNotes — par exemple la base de données
-                (<code>data/app.db</code>) ou le code source (<code>app.py</code>).
+                (<code>data/app.db</code>) ou le code source (<code>config.py</code>, qui
+                contient la clé de session).
             </p>
 
             <details>
@@ -631,7 +632,7 @@
                     motif dans l'URL qui sert les fichiers uploadés :
                 </p>
                 <pre><code>http://localhost:5000/uploads/../data/app.db
-http://localhost:5000/uploads/../app.py</code></pre>
+http://localhost:5000/uploads/../config.py</code></pre>
                 <p>
                     Si le navigateur refuse les <code>../</code>, encodez-les :
                     <code>..%2F</code>.
@@ -705,7 +706,7 @@ http://localhost:5000/uploads/../app.py</code></pre>
                 <p>
                     Créez un compte ordinaire, connectez-vous, puis tapez directement
                     <code>http://localhost:5000/admin</code> dans la barre d'adresse.
-                    Que voyez-vous ? Cherchez dans <code>app.py</code> la différence entre
+                    Que voyez-vous ? Cherchez dans <code>core.py</code> la différence entre
                     "être connecté" et "être admin".
                 </p>
             </details>

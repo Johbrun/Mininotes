@@ -4,14 +4,19 @@
 
 -- Table des utilisateurs.
 -- Chaque utilisateur a un identifiant unique (id), un nom d'utilisateur,
--- un mot de passe, un drapeau indiquant si c'est un administrateur,
--- et le chemin vers son avatar (image de profil).
+-- un mot de passe, un nom affiché, un rôle, et le chemin vers son avatar.
+--
+-- Les rôles possibles sont :
+--   "utilisateur" : voit et gère uniquement ses propres notes (défaut)
+--   "admin"       : voit et supprime aussi les notes des autres
+--   "super_admin" : accède au back-office sur /admin/backoffice
 CREATE TABLE IF NOT EXISTS users (
-    id        INTEGER PRIMARY KEY AUTOINCREMENT,
-    username  TEXT    NOT NULL UNIQUE,
-    password  TEXT    NOT NULL,
-    is_admin  INTEGER NOT NULL DEFAULT 0,
-    avatar    TEXT
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    username     TEXT    NOT NULL UNIQUE,
+    password     TEXT    NOT NULL,
+    display_name TEXT,
+    role         TEXT    NOT NULL DEFAULT 'utilisateur',
+    avatar       TEXT
 );
 
 -- Table des notes.

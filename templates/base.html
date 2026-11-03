@@ -2,6 +2,7 @@
 <html lang="fr" data-theme="{{ prefs.theme }}">
 <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>MiniNotes</title>
     {#
         url_for("static", filename="style.css") génère l'URL
@@ -10,29 +11,42 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-    <header class="topbar">
-        <a class="brand" href="{{ url_for('home') }}">MiniNotes</a>
-        <nav>
+    <header class="site-header">
+        <div class="site-header-inner">
+            <a class="brand" href="{{ url_for('home') }}">MiniNotes</a>
             {#
                 session.get("user_id") permet de savoir si un utilisateur
                 est connecté. On affiche les liens en conséquence.
+                request.endpoint donne le nom de la page courante, ce qui
+                permet de mettre en gras le lien correspondant.
             #}
             {% if session.get("user_id") %}
-                <a href="{{ url_for('home') }}">Mes notes</a>
-                <a href="{{ url_for('note_new') }}">Nouvelle note</a>
-                <a href="{{ url_for('note_import') }}">Importer</a>
-                <a href="{{ url_for('search') }}">Rechercher</a>
-                <a href="{{ url_for('profile') }}">Profil</a>
-                <a href="{{ url_for('preferences') }}">Préférences</a>
-                <a href="{{ url_for('logout') }}">Déconnexion</a>
+                {% if request.endpoint != 'search' %}
+                    <form class="header-search" method="post" action="{{ url_for('search') }}">
+                        <input type="search" name="q" aria-label="Rechercher dans mes notes" placeholder="Rechercher dans mes notes">
+                        <button type="submit">Chercher</button>
+                    </form>
+                {% endif %}
+                <nav class="site-nav" aria-label="Navigation">
+                    <a href="{{ url_for('home') }}" {% if request.endpoint == 'home' %}aria-current="page"{% endif %}>Mes notes</a>
+                    <a href="{{ url_for('note_new') }}" {% if request.endpoint == 'note_new' %}aria-current="page"{% endif %}>Nouvelle note</a>
+                    <a href="{{ url_for('note_import') }}" {% if request.endpoint == 'note_import' %}aria-current="page"{% endif %}>Importer</a>
+                    <a href="{{ url_for('search') }}" {% if request.endpoint == 'search' %}aria-current="page"{% endif %}>Rechercher</a>
+                    <a href="{{ url_for('profile') }}" {% if request.endpoint == 'profile' %}aria-current="page"{% endif %}>Profil</a>
+                    <a href="{{ url_for('export_zip') }}" {% if request.endpoint == 'export_zip' %}aria-current="page"{% endif %}>Export ZIP</a>
+                    <a href="{{ url_for('preferences') }}" {% if request.endpoint == 'preferences' %}aria-current="page"{% endif %}>Préférences</a>
+                    <a href="{{ url_for('logout') }}">Déconnexion</a>
+                </nav>
             {% else %}
-                <a href="{{ url_for('login') }}">Connexion</a>
-                <a href="{{ url_for('register') }}">Inscription</a>
+                <nav class="site-nav" aria-label="Navigation">
+                    <a href="{{ url_for('login') }}" {% if request.endpoint == 'login' %}aria-current="page"{% endif %}>Connexion</a>
+                    <a href="{{ url_for('register') }}" {% if request.endpoint == 'register' %}aria-current="page"{% endif %}>Inscription</a>
+                </nav>
             {% endif %}
-        </nav>
+        </div>
     </header>
 
-    <main class="content">
+    <main class="page {% block page_class %}{% endblock %}">
         {#
             Le bloc "content" est celui que chaque page enfant va
             remplir avec son propre contenu.

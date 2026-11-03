@@ -1,23 +1,61 @@
-{# Page d'administration : liste des utilisateurs. #}
+{# Back-office : liste des comptes et de toutes les notes du site. #}
 {% extends "base.html" %}
 
 {% block content %}
-<h1>Administration</h1>
+<div class="page-head">
+    <div><h1>Back-office</h1></div>
+    <a class="btn btn-secondary" href="{{ url_for('admin_logout') }}">Quitter le back-office</a>
+</div>
 
-<p>Liste des utilisateurs inscrits :</p>
+<section class="card">
+    <h2>Utilisateurs inscrits</h2>
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Nom d'utilisateur</th>
+                    <th scope="col">Nom affiché</th>
+                    <th scope="col">Rôle</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                    <tr>
+                        <td>{{ u.id }}</td>
+                        <td>{{ u.username }}</td>
+                        <td>{{ u.display_name or "—" }}</td>
+                        <td>{{ u.role }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
 
-<table class="admin-table">
-    <tr>
-        <th>ID</th>
-        <th>Nom d'utilisateur</th>
-        <th>Administrateur</th>
-    </tr>
-    {% for u in users %}
-        <tr>
-            <td>{{ u.id }}</td>
-            <td>{{ u.username }}</td>
-            <td>{% if u.is_admin %}oui{% else %}non{% endif %}</td>
-        </tr>
-    {% endfor %}
-</table>
+<section class="card">
+    <h2>Toutes les notes</h2>
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Titre</th>
+                    <th scope="col">Auteur</th>
+                    <th scope="col">Visibilité</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for n in notes %}
+                    <tr>
+                        <td>{{ n.id }}</td>
+                        <td>{{ n.title }}</td>
+                        <td>{{ n.author or "—" }}</td>
+                        <td>{% if n.is_public %}Publique{% else %}Privée{% endif %}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
 {% endblock %}

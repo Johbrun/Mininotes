@@ -2,21 +2,20 @@
 {% extends "base.html" %}
 
 {% block content %}
-<h1>{{ note.title }}</h1>
-<p class="note-date">Créée le {{ note.created_at }}</p>
-
-{#
-    Le contenu de la note est affiché tel qu'il a été saisi, pour
-    permettre la mise en forme (balises <b>, <i>, liens, etc.).
-#}
-<div class="note-content">
-    {{ note.content|safe }}
+<div class="page-head">
+    <div>
+        <h1>{{ note.title }}</h1>
+        <p class="subtitle">
+            Créée le {{ note.created_at }}
+            · {% if note.is_public %}Publique{% else %}Privée{% endif %}
+        </p>
+    </div>
 </div>
 
-<p class="actions">
+<div class="actions">
     <a class="btn" href="{{ url_for('note_edit', note_id=note.id) }}">Modifier</a>
-    <a class="btn" href="{{ url_for('note_export', note_id=note.id) }}">Télécharger (.txt)</a>
-    <a class="btn" href="{{ url_for('note_render', note_id=note.id) }}">Mise en page</a>
+    <a class="btn btn-secondary" href="{{ url_for('note_export', note_id=note.id) }}">Télécharger (.txt)</a>
+    <a class="btn btn-secondary" href="{{ url_for('note_render', note_id=note.id) }}">Mise en page</a>
 
     {#
         Un bouton "Supprimer" placé dans un petit formulaire, car
@@ -26,9 +25,26 @@
           action="{{ url_for('note_delete', note_id=note.id) }}"
           class="inline-form"
           onsubmit="return confirm('Supprimer cette note ?');">
-        <button type="submit" class="btn btn-danger">Supprimer</button>
+        <button type="submit" class="btn-danger">Supprimer</button>
     </form>
-</p>
+</div>
 
-<p><a href="{{ url_for('home') }}">&larr; Retour à la liste</a></p>
+<div class="note-layout">
+    {#
+        Le contenu de la note est affiché tel qu'il a été saisi, pour
+        permettre la mise en forme (balises <b>, <i>, liens, etc.).
+    #}
+    <article class="note-content">{{ note.content|safe }}</article>
+
+    <aside class="note-aside" aria-label="Détails de la note">
+        <h2>Détails</h2>
+        <dl class="details">
+            <dt>Création</dt><dd>{{ note.created_at }}</dd>
+            <dt>Visibilité</dt><dd>{% if note.is_public %}Publique{% else %}Privée{% endif %}</dd>
+            <dt>Taille</dt><dd>{{ note.content.split()|length }} mots</dd>
+        </dl>
+    </aside>
+</div>
+
+<p><a href="{{ url_for('home') }}">Retour à la liste</a></p>
 {% endblock %}

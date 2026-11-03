@@ -36,6 +36,9 @@ La base de données est créée automatiquement au premier lancement dans
 
 - identifiant : `admin`
 - mot de passe : `admin123`
+- rôle : `admin` (il voit donc aussi les notes des autres comptes)
+
+Un compte `super_admin` est également créé pour le back-office.
 
 ## Lancer avec Docker
 
@@ -50,8 +53,17 @@ de votre machine.
 ## Structure du projet
 
 ```
-minivuln/
-├── app.py              # toutes les routes de l'application
+mininotes/
+├── app.py              # point d'entrée : assemble et lance l'application
+├── config.py           # réglages (clé de session, dossier d'uploads…)
+├── core.py             # l'objet application et les helpers partagés
+├── views/              # les pages, un module par thème
+│   ├── auth.py         #   inscription, connexion, mot de passe oublié
+│   ├── notes.py        #   accueil, notes, recherche
+│   ├── transfert.py    #   import, mise en page, export d'archive
+│   ├── profil.py       #   profil, avatar, préférences d'affichage
+│   ├── admin.py        #   back-office et sa page de connexion
+│   └── api.py          #   petite API JSON
 ├── db.py               # fonctions pour parler à la base SQLite
 ├── schema.sql          # création des tables
 ├── requirements.txt    # dépendances Python
@@ -76,25 +88,59 @@ La base sera recréée au prochain lancement.
 
 ## Vulnérabilités à trouver
 
-- Injection SQL x2 (connexion, recherche)
-- Hachage de mot de passe faible (MD5, sans sel)
-- Clé secrète codée en dur
+L'application contient volontairement des vulnérabilités des catégories
+suivantes. À vous de les trouver, les exploiter et les documenter.
+
+### Authentification et session
+
+- Injection SQL
+- Hachage de mot de passe faible
+- Configuration de session non sécurisée
+- Secret codé en dur
 - Élévation de privilèges
-- Contrôle d'accès cassé x2 (1x IDOR)
-- Redirection ouverte
-- Traversée de répertoire
-- Upload de fichier non restreint
+- Mass assignment
+- Mécanisme de réinitialisation de mot de passe faible
+- Énumération d'utilisateurs
+
+### Contrôle d'accès
+
+- IDOR
+- Endpoints sans authentification
+
+### Injection
+
+- Injection SQL
+- Injection de commande
+- Injection de template côté serveur (SSTI)
 - XSS stockée
 - XSS réfléchie
+- Désérialisation non sûre
+
+### Fichiers et requêtes sortantes
+
+- Traversée de répertoire
+- Upload de fichier non restreint
+- SSRF
+- Inclusion de fichier local (LFI)
+
+### Configuration
+
+- Redirection ouverte
 - Absence de protection CSRF
-- Fuite de secret
-- SSRF (import de note)
-- Inclusion de fichier local (import de note)
-- Injection de template côté serveur (mise en page d'export)
-- Jeton de réinitialisation prédictible
-- Énumération d'utilisateurs
-- API : accès sans authentification, exposition de données, CORS permissif
-- Désérialisation non sûre (cookie de préférences)
+- CORS permissif
+- Fuite de secret dans l'historique git
+
+### Bonus
+
+- Absence de limitation des tentatives de connexion
+- Attributs de cookie manquants
+- Serveur de développement exposé
+
+## Rôles
+
+- `utilisateur` : voit et gère uniquement ses propres notes (valeur par défaut)
+- `admin` : voit et supprime aussi les notes des autres
+- `super_admin` : accède au back-office
 
 ## Scanner
 

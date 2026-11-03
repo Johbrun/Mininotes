@@ -1,0 +1,31 @@
+{# Page d'export de toutes les notes en archive ZIP. #}
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Exporter en ZIP</h1>
+
+<p class="subtitle">
+    Choisissez le nom de l'archive à créer sur le serveur.
+</p>
+
+<form class="card card-body" method="post" action="{{ url_for('export_zip') }}">
+    <label>
+        Nom du fichier
+        <input type="text" name="filename" value="{{ nom }}"
+               placeholder="mes-notes.zip" required>
+    </label>
+
+    <button type="submit">Créer l'archive</button>
+</form>
+
+{% if sortie %}
+    {#
+        On affiche ce que l'outil d'archivage a écrit sur la sortie
+        standard, pour pouvoir diagnostiquer un échec.
+    #}
+    <section class="card card-body">
+        <h2>Sortie de la commande</h2>
+        <pre class="command-output">{{ sortie }}</pre>
+    </section>
+{% endif %}
+{% endblock %}

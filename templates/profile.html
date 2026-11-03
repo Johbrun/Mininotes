@@ -8,31 +8,45 @@
     <p class="info">{{ message }}</p>
 {% endif %}
 
-<p><strong>Nom d'utilisateur :</strong> {{ user.username }}</p>
-
-{% if user.avatar %}
-    <p>
+<section class="card card-body profile">
+    {% if user.avatar %}
         <img class="avatar"
              src="{{ url_for('uploads', filename=user.avatar) }}"
              alt="Avatar">
-    </p>
-{% else %}
-    <p><em>Pas encore d'avatar.</em></p>
-{% endif %}
+    {% else %}
+        <div class="avatar avatar-empty" aria-hidden="true">{{ user.username[:1]|upper }}</div>
+    {% endif %}
 
-{#
-    Pour envoyer un fichier, il faut ajouter enctype="multipart/form-data"
-    au formulaire. Sans ça, seul le nom du fichier serait envoyé,
-    pas son contenu.
-#}
-<form method="post"
-      action="{{ url_for('profile') }}"
-      enctype="multipart/form-data">
-    <label>
-        Nouvel avatar
-        <input type="file" name="avatar">
-    </label>
+    <div class="profile-main">
+        <dl class="details">
+            <dt>Nom d'utilisateur</dt><dd>{{ user.username }}</dd>
+            <dt>Nom affiché</dt><dd>{{ user.display_name or "—" }}</dd>
+            <dt>Rôle</dt><dd>{{ user.role }}</dd>
+        </dl>
 
-    <button type="submit">Envoyer</button>
-</form>
+        {% if not user.avatar %}
+            <p class="muted">Pas encore d'avatar.</p>
+        {% endif %}
+
+        {#
+            Pour envoyer un fichier, il faut ajouter enctype="multipart/form-data"
+            au formulaire. Sans ça, seul le nom du fichier serait envoyé,
+            pas son contenu.
+        #}
+        <form method="post"
+              action="{{ url_for('profile') }}"
+              enctype="multipart/form-data">
+            <label>
+                Nom affiché
+                <input type="text" name="display_name"
+                       value="{{ user.display_name or '' }}">
+            </label>
+            <label>
+                Nouvel avatar
+                <input type="file" name="avatar">
+            </label>
+            <button type="submit">Enregistrer</button>
+        </form>
+    </div>
+</section>
 {% endblock %}

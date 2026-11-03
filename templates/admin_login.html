@@ -1,0 +1,26 @@
+{# Page de connexion du back-office. #}
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Back-office</h1>
+
+{% if error %}
+    <p class="error">{{ error }}</p>
+{% endif %}
+
+<p class="subtitle">Accès réservé au compte d'administration du site.</p>
+
+<form class="card card-body" method="post" action="{{ url_for('admin_login') }}">
+    <label>
+        Nom d'utilisateur
+        <input type="text" name="username" required>
+    </label>
+
+    <label>
+        Mot de passe
+        <input type="password" name="password" required>
+    </label>
+
+    <button type="submit">Se connecter</button>
+</form>
+{% endblock %}

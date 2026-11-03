@@ -2,32 +2,39 @@
 {% extends "base.html" %}
 
 {% block content %}
-<h1>Rechercher dans mes notes</h1>
+<h1>Rechercher</h1>
 
 {#
-    Formulaire GET : les paramètres sont passés dans l'URL
-    (visible dans la barre d'adresse).
+    Formulaire POST : le mot-clé voyage dans le corps de la requête
+    et non dans la barre d'adresse.
 #}
-<form method="get" action="{{ url_for('search') }}" class="inline-form">
-    <input type="text" name="q" value="{{ q }}" placeholder="Mot-clé...">
+<form class="search-form" method="post" action="{{ url_for('search') }}">
+    <input type="search" name="q" value="{{ q }}" aria-label="Mot-clé" placeholder="Mot-clé...">
     <button type="submit">Chercher</button>
 </form>
 
 {% if q %}
-    <p>Résultats pour "{{ q|safe }}" :</p>
-
     {% if results %}
-        <ul class="note-list">
-            {% for note in results %}
-                <li>
+        <p class="result-count">
+            {{ results|length }} résultat{{ 's' if results|length > 1 }}
+            pour « {{ q|safe }} »
+        </p>
+        {% for note in results %}
+            <article class="result">
+                <h2>
                     <a href="{{ url_for('note_view', note_id=note.id) }}">
                         {{ note.title }}
                     </a>
-                </li>
-            {% endfor %}
-        </ul>
+                </h2>
+                <p>{{ note.content|striptags|truncate(140) }}</p>
+                <p class="meta">
+                    {% if note.is_public %}Publique{% else %}Privée{% endif %}
+                    · {{ note.created_at }}
+                </p>
+            </article>
+        {% endfor %}
     {% else %}
-        <p>Aucune note ne correspond.</p>
+        <p class="result-count">Aucune note ne correspond à « {{ q|safe }} ».</p>
     {% endif %}
 {% endif %}
 {% endblock %}

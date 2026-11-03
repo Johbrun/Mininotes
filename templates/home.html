@@ -2,43 +2,86 @@
 {% extends "base.html" %}
 
 {% block content %}
-<h1>Bonjour {{ user.username }}</h1>
+<div class="page-head">
+    <div>
+        <h1>Bonjour {{ user.username }}</h1>
+        <p class="subtitle">
+            {{ own_notes|length }} note{{ 's' if own_notes|length > 1 }},
+            dont {{ own_notes|selectattr('is_public')|list|length }}
+            publique{{ 's' if own_notes|selectattr('is_public')|list|length > 1 }}
+        </p>
+    </div>
+    <a class="btn" href="{{ url_for('note_new') }}">Nouvelle note</a>
+</div>
 
-<p>
-    <a class="btn" href="{{ url_for('note_new') }}">+ Nouvelle note</a>
-</p>
+<div class="stack">
+    <section class="card">
+        <h2>Mes notes</h2>
+        {% if own_notes %}
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Titre</th>
+                            <th scope="col">Visibilité</th>
+                            <th scope="col" class="num">Création</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for note in own_notes %}
+                            <tr>
+                                <td>
+                                    <a href="{{ url_for('note_view', note_id=note.id) }}">
+                                        {{ note.title }}
+                                    </a>
+                                </td>
+                                {% if note.is_public %}
+                                    <td class="is-public">Publique</td>
+                                {% else %}
+                                    <td class="muted">Privée</td>
+                                {% endif %}
+                                <td class="num muted">{{ note.created_at }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="empty">Vous n'avez pas encore de note.</p>
+        {% endif %}
+    </section>
 
-<h2>Mes notes</h2>
-{% if own_notes %}
-    <ul class="note-list">
-        {% for note in own_notes %}
-            <li>
-                <a href="{{ url_for('note_view', note_id=note.id) }}">
-                    {{ note.title }}
-                </a>
-                {% if note.is_public %}
-                    <span class="note-badge">public</span>
-                {% endif %}
-                <span class="note-date">{{ note.created_at }}</span>
-            </li>
-        {% endfor %}
-    </ul>
-{% else %}
-    <p>Vous n'avez pas encore de note.</p>
-{% endif %}
+    {% if other_notes %}
+        <section class="card">
+            <h2>Notes des autres utilisateurs</h2>
+            <p class="subtitle">Visible parce que votre rôle est « admin ».</p>
+            <ul class="row-list">
+                {% for note in other_notes %}
+                    <li>
+                        <a href="{{ url_for('note_view', note_id=note.id) }}">
+                            {{ note.title }}
+                        </a>
+                        <span class="muted">{{ note.author or "—" }}, {{ note.created_at }}</span>
+                    </li>
+                {% endfor %}
+            </ul>
+        </section>
+    {% endif %}
 
-{% if public_notes %}
-    <h2>Notes publiques de la communauté</h2>
-    <ul class="note-list">
-        {% for note in public_notes %}
-            <li>
-                <a href="{{ url_for('note_view', note_id=note.id) }}">
-                    {{ note.title }}
-                </a>
-                <span class="note-author">par {{ note.author }}</span>
-                <span class="note-date">{{ note.created_at }}</span>
-            </li>
-        {% endfor %}
-    </ul>
-{% endif %}
+    {% if public_notes %}
+        <section class="card">
+            <h2>Notes publiques de la communauté</h2>
+            <ul class="row-list">
+                {% for note in public_notes %}
+                    <li>
+                        <a href="{{ url_for('note_view', note_id=note.id) }}">
+                            {{ note.title }}
+                        </a>
+                        <span class="muted">{{ note.author }}, {{ note.created_at }}</span>
+                    </li>
+                {% endfor %}
+            </ul>
+        </section>
+    {% endif %}
+</div>
 {% endblock %}
