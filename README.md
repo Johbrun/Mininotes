@@ -1,23 +1,10 @@
 # MiniNotes
 
-Application web pour gérer ses notes personnelles. Chaque utilisateur
-peut s'inscrire, se connecter, et ensuite créer, modifier, supprimer et rechercher
-ses propres notes. Il est aussi possible de télécharger une note en fichier texte
-et de personnaliser son profil avec un avatar.
+Application web pour gérer ses notes personnelles. 
 
 L'application est construite en **Python / Flask** avec une base **SQLite** et
 des templates **Jinja2**. Le tout tient dans quelques fichiers, sans dépendance
 lourde.
-
-## Fonctionnalités
-
-- Inscription et connexion
-- Page d'accueil avec la liste de vos notes
-- Créer / voir / modifier / supprimer une note
-- Rechercher dans vos notes
-- Télécharger une note en `.txt`
-- Page de profil avec avatar
-- Page d'administration (liste des utilisateurs)
 
 ## Prérequis
 
@@ -89,7 +76,7 @@ La base sera recréée au prochain lancement.
 
 ## Vulnérabilités à trouver
 
-- Injection SQL
+- Injection SQL x2 (connexion, recherche)
 - Hachage de mot de passe faible (MD5, sans sel)
 - Clé secrète codée en dur
 - Élévation de privilèges
@@ -101,3 +88,25 @@ La base sera recréée au prochain lancement.
 - XSS réfléchie
 - Absence de protection CSRF
 - Fuite de secret
+- SSRF (import de note)
+- Inclusion de fichier local (import de note)
+- Injection de template côté serveur (mise en page d'export)
+- Jeton de réinitialisation prédictible
+- Énumération d'utilisateurs
+- API : accès sans authentification, exposition de données, CORS permissif
+- Désérialisation non sûre (cookie de préférences)
+
+## Scanner
+
+```
+# dépendances
+pip install pip-audit
+pip-audit -r requirements.txt
+
+# code source (SAST) — règles Python, Flask et secrets
+pip install semgrep
+semgrep scan --config p/python --config p/flask --config p/secrets --exclude data --exclude uploads .
+
+# secrets dans l'historique git (tous les commits)
+docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git -v /repo
+```

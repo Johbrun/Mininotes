@@ -1,8 +1,63 @@
+# 7 instances isolées de MiniNotes, une par port (44001 -> 44007).
+# Chaque instance a sa propre base et son propre dossier d'uploads
+# (volumes nommés), pour que personne ne voie les données des autres.
+#
+#   docker compose up -d --build   # lancer les 7 instances
+#   docker compose down -v         # tout arrêter et remettre à zéro
+
+x-mininotes: &mininotes
+  build: .
+  image: mininotes:latest
+  restart: unless-stopped
+
 services:
-  web:
-    build: .
-    ports:
-      - "5000:5000"
-    volumes:
-      - ./data:/app/data
-      - ./uploads:/app/uploads
+  mininotes-1:
+    <<: *mininotes
+    ports: ["44001:5000"]
+    volumes: [data-1:/app/data, uploads-1:/app/uploads]
+
+  mininotes-2:
+    <<: *mininotes
+    ports: ["44002:5000"]
+    volumes: [data-2:/app/data, uploads-2:/app/uploads]
+
+  mininotes-3:
+    <<: *mininotes
+    ports: ["44003:5000"]
+    volumes: [data-3:/app/data, uploads-3:/app/uploads]
+
+  mininotes-4:
+    <<: *mininotes
+    ports: ["44004:5000"]
+    volumes: [data-4:/app/data, uploads-4:/app/uploads]
+
+  mininotes-5:
+    <<: *mininotes
+    ports: ["44005:5000"]
+    volumes: [data-5:/app/data, uploads-5:/app/uploads]
+
+  mininotes-6:
+    <<: *mininotes
+    ports: ["44006:5000"]
+    volumes: [data-6:/app/data, uploads-6:/app/uploads]
+
+  mininotes-7:
+    <<: *mininotes
+    ports: ["44007:5000"]
+    volumes: [data-7:/app/data, uploads-7:/app/uploads]
+
+volumes:
+  data-1:
+  uploads-1:
+  data-2:
+  uploads-2:
+  data-3:
+  uploads-3:
+  data-4:
+  uploads-4:
+  data-5:
+  uploads-5:
+  data-6:
+  uploads-6:
+  data-7:
+  uploads-7:
